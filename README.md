@@ -25,7 +25,7 @@ Local photos shown in `results/domain_examples.png` (faces and licence plates pi
 
 Two training configurations use these splits: **FloodNet only** (`train`) and **mixed** (`mixed` = FloodNet train + Kaggle train + Roadway train, validated on the matching val splits). The app and the main comparison use the mixed models; the FloodNet-only models are kept for the domain-shift experiment and the data-size ablation.
 
-FloodNet masks hold IDs 0-9 (0 = background). Flood = {1 building-flooded, 3 road-flooded, 5 water}; the mapping lives in [src/data/classes.py](src/data/classes.py). The Kaggle and Roadway masks are already binary water masks. Images are stored at 1024 px on the long side; the deep models run at 512 px and the graph cut at 256 px, and every mask is upsampled to the stored size for evaluation.
+FloodNet masks hold IDs 0-9 (0 = background). Flood = {1 building-flooded, 3 road-flooded, 5 water}; the mapping lives in [src/data/classes.py](src/data/classes.py). The Kaggle and Roadway masks are already binary water masks. Images are stored at 1024 px on the long side; all three methods run at 512 px, and every mask is upsampled to the stored size for evaluation.
 
 ## Reproduce
 

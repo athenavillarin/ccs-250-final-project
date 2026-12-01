@@ -1,12 +1,12 @@
 method,name,train,test,miou,iou_flood,dice,pixel_acc
-classical,Graph cut,train,test,63.596,40.921,0.581,87.463
-classical,Graph cut,train,kaggle_test,43.861,32.896,0.495,63.016
-classical,Graph cut,train,roadway_test,31.885,20.21,0.336,50.619
-classical,Graph cut,train,local,29.343,11.992,0.214,50.303
-classical,Graph cut,mixed,test,58.746,37.175,0.542,82.369
-classical,Graph cut,mixed,kaggle_test,57.203,52.052,0.685,73.276
-classical,Graph cut,mixed,roadway_test,59.904,55.421,0.713,75.315
-classical,Graph cut,mixed,local,60.563,51.895,0.683,76.898
+classical,Graph cut,train,test,64.708,42.75,0.599,87.874
+classical,Graph cut,train,kaggle_test,44.675,33.405,0.501,63.918
+classical,Graph cut,train,roadway_test,34.839,22.095,0.362,54.367
+classical,Graph cut,train,local,31.556,14.412,0.252,52.78
+classical,Graph cut,mixed,test,60.019,38.388,0.555,83.533
+classical,Graph cut,mixed,kaggle_test,57.529,51.867,0.683,73.645
+classical,Graph cut,mixed,roadway_test,59.824,54.455,0.705,75.421
+classical,Graph cut,mixed,local,62.236,53.432,0.696,78.263
 scratch,U-Net,train,test,77.462,62.404,0.769,93.346
 scratch,U-Net,train,kaggle_test,53.747,45.669,0.627,71.099
 scratch,U-Net,train,roadway_test,34.89,16.465,0.283,57.249

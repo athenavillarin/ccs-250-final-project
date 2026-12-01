@@ -20,7 +20,7 @@ from src.utils.runs import log_run
 from src.utils.seed import SEED
 from src.utils.viz import SERIES, plt, save
 
-LAMBDAS = (0, 5, 10, 20, 40, 80)
+LAMBDAS = (0, 1, 2, 5, 10, 20, 40, 80)
 SIGMAS = (10, 20)
 BIASES = (-2.0, -1.0, -0.5, 0.0, 0.5)
 GRID = list(product(SIGMAS, BIASES, LAMBDAS))

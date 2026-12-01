@@ -12,8 +12,8 @@ from src.utils.paths import CHECKPOINT_DIR
 FREE, SOURCE, SINK = 0, 1, 2
 TERMINAL, ORPHAN, NONE = -1, -2, -3
 INF = float("inf")
-WORK_SIDE = 256
-TEXTURE_WINDOWS = (7, 21)
+WORK_SIDE = 512
+TEXTURE_WINDOWS = (14, 42)
 ROW_SCALE = 100
 DEFAULT_CHECKPOINT = CHECKPOINT_DIR / "classical_mixed.npz"
 
