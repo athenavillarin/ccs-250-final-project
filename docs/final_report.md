@@ -166,13 +166,13 @@ Table 3 reports the dedicated runtime benchmark.
 
 | Method | Device | Median runtime (ms) | P90 runtime (ms) | Parameters (M) | Mixed training time (min) |
 |---|---|---:|---:|---:|---:|
-| Graph Cut | CPU | 2630.481 | 3834.566 | 0.000 | 104.95 |
-| U-Net | CPU | 416.314 | 421.710 | 7.763 | 47.3 |
-| U-Net | CUDA | 21.524 | 22.666 | 7.763 | 47.3 |
-| SegFormer-B0 | CPU | 205.659 | 215.968 | 3.714 | 32.85 |
-| SegFormer-B0 | CUDA | 32.942 | 52.588 | 3.714 | 32.85 |
+| Graph Cut | CPU | 3598.777 | 4633.188 | 0.000 | 104.95 |
+| U-Net | CPU | 282.875 | 288.953 | 7.763 | 47.3 |
+| U-Net | CUDA | 21.280 | 22.135 | 7.763 | 47.3 |
+| SegFormer-B0 | CPU | 139.101 | 142.561 | 3.714 | 32.85 |
+| SegFormer-B0 | CUDA | 26.957 | 29.685 | 3.714 | 32.85 |
 
-On CUDA, U-Net was faster than SegFormer-B0 by 11.418 ms in median runtime. On CPU, SegFormer-B0 was faster than U-Net by 210.655 ms, and Graph Cut was slower than both deep models. SegFormer-B0 has 3.714 million parameters, fewer than U-Net's 7.763 million.
+On CUDA, U-Net was faster than SegFormer-B0 by 5.677 ms in median runtime. On CPU, SegFormer-B0 was faster than U-Net by 143.774 ms, and Graph Cut was slower than both deep models. SegFormer-B0 has 3.714 million parameters, fewer than U-Net's 7.763 million.
 
 The training-time column corresponds to mixed training. SegFormer-B0 required 32.85 minutes, U-Net 47.3 minutes, and Graph Cut 104.95 minutes in the recorded mixed runs. Fitting the Graph Cut feature models took only 2.3 minutes; the rest is the validation grid search, which runs the max-flow for 80 parameter settings on each of 120 validation images at 512 pixels.
 
@@ -260,9 +260,9 @@ Within the FloodNet test set, adding the extra training domains had a smaller ef
 
 ### 5.4 Efficiency and Implementation Trade-Offs
 
-At the reported CUDA benchmark, U-Net had the lower median runtime: 21.524 ms compared with 32.942 ms for SegFormer-B0. At 29.538 ms in the main test's runtime column, U-Net was also faster than SegFormer-B0's 41.037 ms. These two runtime values are reported separately because they come from different procedures in `main_results.csv` and `efficiency.csv`.
+At the reported CUDA benchmark, U-Net had the lower median runtime: 21.280 ms compared with 26.957 ms for SegFormer-B0. At 29.538 ms in the main test's runtime column, U-Net was also faster than SegFormer-B0's 41.037 ms. These two runtime values are reported separately because they come from different procedures in `main_results.csv` and `efficiency.csv`.
 
-Graph Cut had no learned parameters but was slower than both deep models on CPU. Its dedicated median runtime was 2630.481 ms. U-Net's CPU median was 416.314 ms and SegFormer-B0's was 205.659 ms.
+Graph Cut had no learned parameters but was slower than both deep models on CPU. Its dedicated median runtime was 3598.777 ms. U-Net's CPU median was 282.875 ms and SegFormer-B0's was 139.101 ms.
 
 SegFormer-B0 used fewer parameters than U-Net but required more GPU inference time than U-Net in the dedicated benchmark. Mixed training took 32.85 minutes for SegFormer-B0, 47.3 minutes for U-Net, and 104.95 minutes for Graph Cut, most of it the Graph Cut parameter search. The quality-efficiency choice therefore depends on the target device: U-Net provides the fastest CUDA median runtime, SegFormer-B0 provides the highest segmentation quality and better CPU runtime, and Graph Cut requires no learned parameters but provides lower quality and slower CPU inference.
 

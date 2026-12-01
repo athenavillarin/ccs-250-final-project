@@ -1,6 +1,6 @@
 method,name,device,runtime_ms_median,runtime_ms_p90,params_m,train_min
-classical,Graph cut,CPU,2630.481,3834.566,0.0,104.95
-scratch,U-Net,CPU,416.314,421.71,7.763,47.3
-scratch,U-Net,CUDA,21.524,22.666,7.763,47.3
-pretrained,SegFormer-B0,CPU,205.659,215.968,3.714,32.85
-pretrained,SegFormer-B0,CUDA,32.942,52.588,3.714,32.85
+classical,Graph cut,CPU,3598.777,4633.188,0.0,104.95
+scratch,U-Net,CPU,282.875,288.953,7.763,47.3
+scratch,U-Net,CUDA,21.28,22.135,7.763,47.3
+pretrained,SegFormer-B0,CPU,139.101,142.561,3.714,32.85
+pretrained,SegFormer-B0,CUDA,26.957,29.685,3.714,32.85
