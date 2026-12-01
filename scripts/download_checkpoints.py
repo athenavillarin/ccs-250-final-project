@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.utils.paths import CHECKPOINT_DIR
 
 RELEASE_URL = "https://github.com/athenavillarin/ccs-250-final-project/releases/download/checkpoints-v2"
+CLASSICAL_URL = "https://github.com/athenavillarin/ccs-250-final-project/releases/download/checkpoints-v3"  # 512 px graph cut
 DEEP = ["scratch_mixed_s42", "pretrained_mixed_s42"]
 EXTRA = ["classical_train.npz"] + [f"{m}_{s}_s42.pt" for m in ("scratch", "pretrained")
                                    for s in ("train", "train_50", "train_25")]
@@ -28,7 +29,7 @@ def main() -> None:
             continue
         print(f"downloading {name}", flush=True)
         tmp = path.with_suffix(".part")
-        urllib.request.urlretrieve(f"{RELEASE_URL}/{name}", tmp)
+        urllib.request.urlretrieve(f"{CLASSICAL_URL if name.endswith('.npz') else RELEASE_URL}/{name}", tmp)
         tmp.rename(path)
 
 
