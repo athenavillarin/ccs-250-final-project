@@ -19,17 +19,17 @@ Four data sources are represented in the repository:
 
 The split IDs are stored in `splits/`; the corresponding counts are consistent with the repository documentation and split files. FloodNet class IDs are mapped to a binary flood mask by setting IDs 1 (building-flooded), 3 (road-flooded), and 5 (water) to flood; IDs 0, 2, 4, 6, 7, 8, and 9 are non-flood classes. Kaggle and Roadway masks are already binary. The mapping is implemented in `src/data/classes.py`.
 
-The repository uses two main training configurations. The `train` configuration uses FloodNet training data only. The `mixed` configuration combines the FloodNet, Kaggle, and Roadway training splits and validates against the matching validation splits. Images are stored at a maximum side length of 1,024 pixels. The deep models operate at 512 pixels, and Graph Cut operates at 256 pixels. Predicted masks are resized to the original image dimensions before evaluation. These preprocessing and split choices are implemented in `src/data/dataset.py`.
+The repository uses two main training configurations. The `train` configuration uses FloodNet training data only. The `mixed` configuration combines the FloodNet, Kaggle, and Roadway training splits and validates against the matching validation splits. Images are stored at a maximum side length of 1,024 pixels. All three methods operate at 512 pixels, so they see the same image detail. Predicted masks are resized to the original image dimensions before evaluation. These preprocessing and split choices are implemented in `src/data/dataset.py`.
 
 For deep-model training, images are resized to a maximum side length of 512 pixels. Training augmentation includes random resized cropping to 384 pixels, horizontal and vertical flips, and color jitter. BCE and Dice loss are combined as the training objective. Training uses AdamW and cosine learning-rate scheduling, with early stopping based on validation mIoU. The shared implementation is in `src/utils/train.py`.
 
 ### 2.2 Graph Cut
 
-The Graph Cut method is implemented from scratch rather than through a pre-existing graph-cut library. It uses CIE Lab color, two local-lightness texture scales with window sizes of 7 and 21 pixels, and row position as features. Flood and background distributions are modeled with five-component full-covariance Gaussian mixture models. The unary cost is the negative log-likelihood of the feature vector under each class distribution, with an additional flood-bias term.
+The Graph Cut method is implemented from scratch rather than through a pre-existing graph-cut library. It uses CIE Lab color, two local-lightness texture scales with window sizes of 14 and 42 pixels, and row position as features. Flood and background distributions are modeled with five-component full-covariance Gaussian mixture models. The unary cost is the negative log-likelihood of the feature vector under each class distribution, with an additional flood-bias term.
 
-A contrast-sensitive Potts pairwise cost encourages neighboring pixels with similar Lab values to receive the same label. The binary energy is minimized using the repository's implementation of the Boykov-Kolmogorov max-flow algorithm on a 256-pixel grid. The segmentation is then resized back to the original image dimensions.
+A contrast-sensitive Potts pairwise cost encourages neighboring pixels with similar Lab values to receive the same label. The binary energy is minimized using the repository's implementation of the Boykov-Kolmogorov max-flow algorithm on a 512-pixel grid. The segmentation is then resized back to the original image dimensions.
 
-The model is fitted on training pairs and has tunable `lambda`, `sigma`, and flood-bias parameters. The `fit_classical.py` script samples up to 40 validation images per validation set and searches over smoothness weights 0, 5, 10, 20, 40, and 80; sigma values 10 and 20; and biases -2.0, -1.0, -0.5, 0.0, and 0.5. The implementation and tuning procedure are in `src/methods/classical.py` and `scripts/fit_classical.py`.
+The model is fitted on training pairs and has tunable `lambda`, `sigma`, and flood-bias parameters. The `fit_classical.py` script samples up to 40 validation images per validation set and searches over smoothness weights 0, 1, 2, 5, 10, 20, 40, and 80; sigma values 10 and 20; and biases -2.0, -1.0, -0.5, 0.0, and 0.5. The implementation and tuning procedure are in `src/methods/classical.py` and `scripts/fit_classical.py`.
 
 ### 2.3 U-Net
 
@@ -110,12 +110,12 @@ The selected parameters and corresponding validation scores are:
 
 | Training configuration | Selected sigma | Selected flood bias | Selected smoothness lambda | Validation mIoU (%) |
 |---|---:|---:|---:|---:|
-| FloodNet only (`train`) | 10 | -1.0 | 20 | 70.434 |
-| Mixed (`mixed`) | 10 | -0.5 | 5 | 61.792 |
+| FloodNet only (`train`) | 10 | -1.0 | 20 | 71.979 |
+| Mixed (`mixed`) | 20 | -0.5 | 10 | 62.236 |
 
 These maxima are found in pooled validation sweeps over the seed-42 validation subset; `scripts/fit_classical.py` uses up to 40 sampled images per validation set. The selected checkpoints are then used for test evaluation.
 
-The synthetic sanity check constructs a noisy two-region scene containing a winding river and a round pond, fits GMM feature models on one rendering, and tests a second rendering while sweeping smoothness lambda and contrast scale sigma. The measured best setting was sigma 30 and lambda 20, with 92.537% mIoU; lambda 0 gave an 83.259% pixel-wise baseline at sigma 30. The check is evidence that the custom max-flow implementation and controlled smoothness response behave sensibly on a synthetic known ground-truth scene. It does not establish general segmentation accuracy on real FloodNet or cross-domain imagery.
+The synthetic sanity check constructs a noisy two-region scene containing a winding river and a round pond, fits GMM feature models on one rendering, and tests a second rendering while sweeping smoothness lambda and contrast scale sigma. The measured best setting was sigma 30 and lambda 20, with 88.957% mIoU; lambda 0 gave an 83.211% mIoU baseline at sigma 30. The check is evidence that the custom max-flow implementation and controlled smoothness response behave sensibly on a synthetic known ground-truth scene. It does not establish general segmentation accuracy on real FloodNet or cross-domain imagery.
 
 ![Graph Cut sanity check on a synthetic noisy scene](../results/sanity_classical_sweep.png)
 
@@ -129,11 +129,11 @@ Table 1 reports the pooled FloodNet test metrics for the mixed-trained models.
 
 | Method | mIoU (%) | Flood IoU (%) | Dice | Pixel accuracy (%) | Parameters (M) | Main-test runtime (ms) |
 |---|---:|---:|---:|---:|---:|---:|
-| Graph Cut | 58.746 | 37.175 | 0.542 | 82.369 | 0.000 | 408.767 CPU |
+| Graph Cut | 60.019 | 38.388 | 0.555 | 83.533 | 0.000 | 2224.456 CPU |
 | U-Net | 77.908 | 62.882 | 0.772 | 93.689 | 7.763 | 29.538 CUDA |
 | SegFormer-B0 | 84.287 | 73.569 | 0.848 | 95.614 | 3.714 | 41.037 CUDA |
 
-SegFormer-B0 obtained the highest value for every reported quality metric. U-Net ranked second, and Graph Cut ranked third. Relative to U-Net, SegFormer-B0 improved pooled mIoU by 6.379 percentage points and flood IoU by 10.687 percentage points. Relative to Graph Cut, U-Net improved pooled mIoU by 19.162 points and flood IoU by 25.707 points.
+SegFormer-B0 obtained the highest value for every reported quality metric. U-Net ranked second, and Graph Cut ranked third. Relative to U-Net, SegFormer-B0 improved pooled mIoU by 6.379 percentage points and flood IoU by 10.687 percentage points. Relative to Graph Cut, U-Net improved pooled mIoU by 17.889 points and flood IoU by 24.494 points.
 
 The most useful report figures are:
 
@@ -166,7 +166,7 @@ Table 3 reports the dedicated runtime benchmark.
 
 | Method | Device | Median runtime (ms) | P90 runtime (ms) | Parameters (M) | Mixed training time (min) |
 |---|---|---:|---:|---:|---:|
-| Graph Cut | CPU | 561.005 | 785.919 | 0.000 | 16.2 |
+| Graph Cut | CPU | 2630.481 | 3834.566 | 0.000 | 104.95 |
 | U-Net | CPU | 416.314 | 421.710 | 7.763 | 47.3 |
 | U-Net | CUDA | 21.524 | 22.666 | 7.763 | 47.3 |
 | SegFormer-B0 | CPU | 205.659 | 215.968 | 3.714 | 32.85 |
@@ -174,7 +174,7 @@ Table 3 reports the dedicated runtime benchmark.
 
 On CUDA, U-Net was faster than SegFormer-B0 by 11.418 ms in median runtime. On CPU, SegFormer-B0 was faster than U-Net by 210.655 ms, and Graph Cut was slower than both deep models. SegFormer-B0 has 3.714 million parameters, fewer than U-Net's 7.763 million.
 
-The training-time column corresponds to mixed training. SegFormer-B0 required 32.85 minutes, U-Net 47.3 minutes, and Graph Cut 16.2 minutes in the recorded mixed runs.
+The training-time column corresponds to mixed training. SegFormer-B0 required 32.85 minutes, U-Net 47.3 minutes, and Graph Cut 104.95 minutes in the recorded mixed runs. Fitting the Graph Cut feature models took only 2.3 minutes; the rest is the validation grid search, which runs the max-flow for 80 parameter settings on each of 120 validation images at 512 pixels.
 
 The figure `results/efficiency_runtime.png` should appear in the efficiency subsection. Parameter and runtime values are in `results/efficiency.csv`, and mixed training times are also in `results/training_runs.csv`.
 
@@ -184,14 +184,14 @@ Table 4 compares mIoU for FloodNet-only and mixed training across test domains.
 
 | Test domain | Graph Cut: train-only | Graph Cut: mixed | U-Net: train-only | U-Net: mixed | SegFormer-B0: train-only | SegFormer-B0: mixed |
 |---|---:|---:|---:|---:|---:|---:|
-| FloodNet (UAV) | 63.596 | 58.746 | 77.462 | 77.908 | 83.328 | 84.287 |
-| Kaggle (aerial) | 43.861 | 57.203 | 53.747 | 68.794 | 51.117 | 82.372 |
-| Roadway (street) | 31.885 | 59.904 | 34.890 | 68.219 | 32.465 | 87.390 |
-| Local photos | 29.343 | 60.563 | 31.611 | 69.290 | 34.153 | 84.913 |
+| FloodNet (UAV) | 64.708 | 60.019 | 77.462 | 77.908 | 83.328 | 84.287 |
+| Kaggle (aerial) | 44.675 | 57.529 | 53.747 | 68.794 | 51.117 | 82.372 |
+| Roadway (street) | 34.839 | 59.824 | 34.890 | 68.219 | 32.465 | 87.390 |
+| Local photos | 31.556 | 62.236 | 31.611 | 69.290 | 34.153 | 84.913 |
 
-Mixed training improved the deep models and Graph Cut on all three non-FloodNet domains. For SegFormer-B0, mixed-training mIoU improved by 31.255 points on Kaggle, 54.925 points on Roadway, and 50.760 points on local photos. For U-Net, the gains were 15.047, 33.329, and 37.679 points on those domains. Graph Cut improved by 13.342, 28.019, and 31.220 points.
+Mixed training improved the deep models and Graph Cut on all three non-FloodNet domains. For SegFormer-B0, mixed-training mIoU improved by 31.255 points on Kaggle, 54.925 points on Roadway, and 50.760 points on local photos. For U-Net, the gains were 15.047, 33.329, and 37.679 points on those domains. Graph Cut improved by 12.854, 24.985, and 30.680 points.
 
-On the FloodNet test domain, mixed training changed results less markedly: SegFormer-B0 increased by 0.959 points, U-Net increased by 0.446 points, and Graph Cut decreased by 4.850 points. SegFormer-B0 achieved the highest mixed-training mIoU in every test domain: 84.287% on FloodNet, 82.372% on Kaggle, 87.390% on Roadway, and 84.913% on local photos.
+On the FloodNet test domain, mixed training changed results less markedly: SegFormer-B0 increased by 0.959 points, U-Net increased by 0.446 points, and Graph Cut decreased by 4.689 points. SegFormer-B0 achieved the highest mixed-training mIoU in every test domain: 84.287% on FloodNet, 82.372% on Kaggle, 87.390% on Roadway, and 84.913% on local photos.
 
 The figure `results/domain_shift.png` is directly based on these values. The supplemental report-ready figure `results/figures/domain_shift_comparison.png`, generated by `scripts/plot_domain_shift.py`, explicitly labels the mixed-training gain for each method and domain. `results/domain_examples.png` provides representative domain examples.
 
@@ -201,40 +201,40 @@ Table 5 gives the percentage of pixels from each original FloodNet class that ea
 
 | FloodNet class | Flood? | Graph Cut | U-Net | SegFormer-B0 |
 |---|---|---:|---:|---:|
-| Background | No | 67.595 | 57.628 | 30.620 |
-| Building-flooded | Yes | 51.570 | 63.868 | 74.290 |
-| Building-non-flooded | No | 56.871 | 4.765 | 5.361 |
-| Grass | No | 11.270 | 1.849 | 1.959 |
-| Pool | No | 26.002 | 6.636 | 12.182 |
-| Road-flooded | Yes | 64.487 | 74.727 | 84.397 |
-| Road-non-flooded | No | 61.463 | 2.287 | 0.239 |
-| Tree | No | 2.550 | 1.933 | 2.995 |
-| Vehicle | No | 23.102 | 8.074 | 12.638 |
-| Water | Yes | 79.167 | 77.941 | 88.978 |
+| Background | No | 67.277 | 57.628 | 30.620 |
+| Building-flooded | Yes | 43.871 | 63.868 | 74.290 |
+| Building-non-flooded | No | 50.235 | 4.765 | 5.361 |
+| Grass | No | 10.369 | 1.849 | 1.959 |
+| Pool | No | 23.557 | 6.636 | 12.182 |
+| Road-flooded | Yes | 60.761 | 74.727 | 84.397 |
+| Road-non-flooded | No | 52.845 | 2.287 | 0.239 |
+| Tree | No | 2.187 | 1.933 | 2.995 |
+| Vehicle | No | 21.774 | 8.074 | 12.638 |
+| Water | Yes | 79.324 | 77.941 | 88.978 |
 
-Graph Cut predicted flood for a large fraction of background, non-flooded building, and non-flooded road pixels. It classified 67.595% of background pixels and 61.463% of non-flooded road pixels as flood. This widespread false-positive pattern was reduced substantially by both deep models.
+Graph Cut predicted flood for a large fraction of background, non-flooded building, and non-flooded road pixels. It classified 67.277% of background pixels and 52.845% of non-flooded road pixels as flood. This widespread false-positive pattern was reduced substantially by both deep models.
 
 U-Net had low false-positive rates for non-flooded buildings, roads, grass, and trees. Its background false-positive rate remained 57.628%. It detected 77.941% of water pixels, 74.727% of flooded-road pixels, and 63.868% of flooded-building pixels.
 
 SegFormer-B0 detected 88.978% of water pixels, 84.397% of flooded-road pixels, and 74.290% of flooded-building pixels. It suppressed non-flooded roads and buildings at 0.239% and 5.361%, respectively. Its background false-positive rate was 30.620%, lower than both Graph Cut and U-Net. Vehicle and pool pixels were classified as flood at 12.638% and 12.182%, which are higher than U-Net's corresponding 8.074% and 6.636% rates.
 
-The hardest flooded test images are visualized in `results/failure_cases.png`. The lowest mean mIoU among flooded images was 13.8327% for image 7450, followed by 20.5533% for 7773, 22.2320% for 7743, and 24.2257% for 7772. These values are arithmetic means of the per-image mIoU values of all three methods (Graph Cut, U-Net, and SegFormer-B0), calculated by grouping `results/per_image_test.csv` by image ID and averaging its `miou` column. The failure script applies the same calculation: it filters images with more than 5% ground-truth flood coverage and uses `groupby("id")["miou"].mean().nsmallest(...)`. Therefore, `results/failure_cases.png` uses the same cross-method mean values reported here.
+The hardest flooded test images are visualized in `results/failure_cases.png`. The lowest mean mIoU among flooded images was 14.025% for image 7450, followed by 20.545% for 7773, 22.206% for 7743, and 23.665% for 7339. These values are arithmetic means of the per-image mIoU values of all three methods (Graph Cut, U-Net, and SegFormer-B0), calculated by grouping `results/per_image_test.csv` by image ID and averaging its `miou` column. The failure script applies the same calculation: it filters images with more than 5% ground-truth flood coverage and uses `groupby("id")["miou"].mean().nsmallest(...)`. Therefore, `results/failure_cases.png` uses the same cross-method mean values reported here.
 
 Table 6 gives the mixed-trained models' pooled mIoU on the 42 tagged images, split by whether each condition is present.
 
 | Condition | Present? | Images | Graph Cut | U-Net | SegFormer-B0 |
 |---|---|---:|---:|---:|---:|
-| All tagged images | – | 42 | 60.744 | 72.267 | 85.622 |
-| Muddy water | Yes | 28 | 60.821 | 69.806 | 84.124 |
-| Muddy water | No | 14 | 60.522 | 78.840 | 89.498 |
-| Reflection or glare | Yes | 22 | 60.032 | 69.563 | 84.548 |
-| Reflection or glare | No | 20 | 61.216 | 76.217 | 86.795 |
-| Wet road | Yes | 8 | 60.810 | 64.280 | 86.668 |
-| Wet road | No | 34 | 60.657 | 73.212 | 85.502 |
-| Shadow | Yes | 12 | 51.101 | 64.187 | 79.853 |
-| Shadow | No | 30 | 66.637 | 77.215 | 89.119 |
+| All tagged images | – | 42 | 61.766 | 72.267 | 85.622 |
+| Muddy water | Yes | 28 | 61.972 | 69.806 | 84.124 |
+| Muddy water | No | 14 | 61.236 | 78.840 | 89.498 |
+| Reflection or glare | Yes | 22 | 61.092 | 69.563 | 84.548 |
+| Reflection or glare | No | 20 | 62.150 | 76.217 | 86.795 |
+| Wet road | Yes | 8 | 63.066 | 64.280 | 86.668 |
+| Wet road | No | 34 | 61.522 | 73.212 | 85.502 |
+| Shadow | Yes | 12 | 50.515 | 64.187 | 79.853 |
+| Shadow | No | 30 | 68.727 | 77.215 | 89.119 |
 
-Shadow was the only condition that lowered mIoU for all three methods. The drop was 15.536 points for Graph Cut, 13.028 for U-Net, and 9.266 for SegFormer-B0. U-Net was the most sensitive model overall: it lost 9.034 points on muddy water, 8.932 on wet roads, and 6.654 on reflections. SegFormer-B0 lost 5.374 points on muddy water and 2.247 on reflections, and was 1.166 points higher on wet-road images. Graph Cut changed by less than 1.2 points for muddy water, reflections, and wet roads. SegFormer-B0 had the highest mIoU in every row of Table 6. The figure `results/hard_cases.png` plots these values, and `results/hard_case_examples.png` shows one tagged example per condition.
+Shadow caused the largest drop for all three methods: 18.212 points for Graph Cut, 13.028 for U-Net, and 9.266 for SegFormer-B0. U-Net was the most sensitive model overall: it lost 9.034 points on muddy water, 8.932 on wet roads, and 6.654 on reflections. SegFormer-B0 lost 5.374 points on muddy water and 2.247 on reflections, and was 1.166 points higher on wet-road images. Graph Cut changed by less than 1.6 points for muddy water, reflections, and wet roads. SegFormer-B0 had the highest mIoU in every row of Table 6. The figure `results/hard_cases.png` plots these values, and `results/hard_case_examples.png` shows one tagged example per condition.
 
 ## 5. Analysis and Discussion
 
@@ -252,19 +252,19 @@ The ablation does not test additional mixed-domain data. Therefore, it does not 
 
 ### 5.3 Domain Robustness
 
-Mixed training produced larger improvements outside the FloodNet test domain. The largest measured gain was SegFormer-B0's Roadway mIoU increase from 32.465% to 87.390%. U-Net improved from 34.890% to 68.219% on Roadway, and Graph Cut improved from 31.885% to 59.904%.
+Mixed training produced larger improvements outside the FloodNet test domain. The largest measured gain was SegFormer-B0's Roadway mIoU increase from 32.465% to 87.390%. U-Net improved from 34.890% to 68.219% on Roadway, and Graph Cut improved from 34.839% to 59.824%.
 
 These changes correspond to models or, for Graph Cut, fitted feature distributions exposed to extra aerial and street-level training. The observed result is that mixed training strongly improves performance on Kaggle, Roadway, and local test domains. It should not be interpreted as proof of general performance on every possible environment.
 
-Within the FloodNet test set, adding the extra training domains had a smaller effect. SegFormer-B0 and U-Net remained close to their FloodNet-only values, while mixed Graph Cut was 4.850 points below its FloodNet-only test mIoU. This difference is a measured result; the repository does not provide evidence for attributing it to a specific hyperparameter or sample-selection effect beyond the recorded mixed fitting and tuning setup.
+Within the FloodNet test set, adding the extra training domains had a smaller effect. SegFormer-B0 and U-Net remained close to their FloodNet-only values, while mixed Graph Cut was 4.689 points below its FloodNet-only test mIoU. This difference is a measured result; the repository does not provide evidence for attributing it to a specific hyperparameter or sample-selection effect beyond the recorded mixed fitting and tuning setup.
 
 ### 5.4 Efficiency and Implementation Trade-Offs
 
 At the reported CUDA benchmark, U-Net had the lower median runtime: 21.524 ms compared with 32.942 ms for SegFormer-B0. At 29.538 ms in the main test's runtime column, U-Net was also faster than SegFormer-B0's 41.037 ms. These two runtime values are reported separately because they come from different procedures in `main_results.csv` and `efficiency.csv`.
 
-Graph Cut had no learned parameters but was slower than both deep models on CPU. Its dedicated median runtime was 561.005 ms. U-Net's CPU median was 416.314 ms and SegFormer-B0's was 205.659 ms.
+Graph Cut had no learned parameters but was slower than both deep models on CPU. Its dedicated median runtime was 2630.481 ms. U-Net's CPU median was 416.314 ms and SegFormer-B0's was 205.659 ms.
 
-SegFormer-B0 used fewer parameters than U-Net but required more GPU inference time than U-Net in the dedicated benchmark. Mixed training took 32.85 minutes for SegFormer-B0, 47.3 minutes for U-Net, and 16.2 minutes for Graph Cut. The quality-efficiency choice therefore depends on the target device: U-Net provides the fastest CUDA median runtime, SegFormer-B0 provides the highest segmentation quality and better CPU runtime, and Graph Cut requires no learned parameters but provides lower quality and slower CPU inference.
+SegFormer-B0 used fewer parameters than U-Net but required more GPU inference time than U-Net in the dedicated benchmark. Mixed training took 32.85 minutes for SegFormer-B0, 47.3 minutes for U-Net, and 104.95 minutes for Graph Cut, most of it the Graph Cut parameter search. The quality-efficiency choice therefore depends on the target device: U-Net provides the fastest CUDA median runtime, SegFormer-B0 provides the highest segmentation quality and better CPU runtime, and Graph Cut requires no learned parameters but provides lower quality and slower CPU inference.
 
 ### 5.5 Interpretation of Failure Cases
 
@@ -282,7 +282,7 @@ The dedicated efficiency measurements depend on the specified RTX 4060 and 16-co
 
 ## 6. Conclusion
 
-The experimental evidence answers the research question with a consistent quality ranking on the mixed FloodNet test comparison: SegFormer-B0 achieved 84.287% mIoU, U-Net achieved 77.908%, and Graph Cut achieved 58.746%. SegFormer-B0 also achieved the highest flood IoU and Dice.
+The experimental evidence answers the research question with a consistent quality ranking on the mixed FloodNet test comparison: SegFormer-B0 achieved 84.287% mIoU, U-Net achieved 77.908%, and Graph Cut achieved 60.019%. SegFormer-B0 also achieved the highest flood IoU and Dice.
 
 The data-size experiment shows that both deep models benefit from more FloodNet training data. U-Net's improvement continued across all tested sizes, while SegFormer-B0 showed a larger gain from 25% to 50% and a smaller gain from 50% to 100%.
 
@@ -290,7 +290,7 @@ The domain-shift experiment shows that mixed training materially improves genera
 
 The efficiency results show that U-Net is the fastest deep model on CUDA, SegFormer-B0 is faster on CPU and uses fewer parameters than U-Net, and Graph Cut requires no learned parameters but has the lowest quality and the slowest CPU runtime in the dedicated benchmark.
 
-Overall, SegFormer-B0 is the strongest measured model for segmentation quality and cross-domain performance, U-Net is competitive and faster on CUDA, and Graph Cut provides a non-learned baseline with substantial false-positive limitations.
+Overall, SegFormer-B0 is the strongest measured model for segmentation quality and cross-domain performance, U-Net is competitive and faster on CUDA, and Graph Cut provides a hand-designed baseline with substantial false-positive limitations.
 
 ## 7. References
 
